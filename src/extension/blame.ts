@@ -78,12 +78,14 @@ export class InlineBlame implements vscode.Disposable {
   private style(): vscode.ThemableDecorationAttachmentRenderOptions {
     const c = vscode.workspace.getConfiguration('gitWorkspace.inlineBlame');
     const hex = c.get<string>('color', '');
-    const op = Math.min(100, Math.max(10, c.get<number>('opacity', 100))) / 100;
-    return {
-      color: /^#[0-9a-f]{6}$/i.test(hex) ? hex : new vscode.ThemeColor('editorCodeLens.foreground'),
-      // Attachments have no opacity option; this CSS injection is the usual workaround.
-      textDecoration: `none; opacity: ${op}`,
-    };
+    const op = Math.min(100, Math.max(10, c.get<number>('opacity', 100)));
+    // Intensity goes into the color's alpha channel. Injecting `opacity` through
+    // `textDecoration` hid the selection highlight on the blamed line.
+    if (/^#[0-9a-f]{6}$/i.test(hex)) {
+      const alpha = Math.round((op / 100) * 255).toString(16).padStart(2, '0');
+      return { color: `${hex}${alpha}` };
+    }
+    return { color: new vscode.ThemeColor('editorCodeLens.foreground') };
   }
 
   private format(b: BlameLine): string {
