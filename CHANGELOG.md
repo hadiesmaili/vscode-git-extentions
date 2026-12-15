@@ -3,7 +3,7 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.9.0] - 2026-12-15
 
 ### Added
 - Interactive rebase editor: pick, reword, edit, squash, fixup or drop each commit, reorder by drag or <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>, and squash all in one click. Open it from a commit or branch context menu in the graph, or run `git rebase -i` in a terminal with `code --wait` as the Git editor.
