@@ -27,6 +27,7 @@ const webview = {
   entryPoints: {
     graph: 'src/webview/graph/main.tsx',
     sidebar: 'src/webview/sidebar/main.tsx',
+    rebase: 'src/webview/rebase/main.tsx',
   },
   outdir: 'dist/webview',
   platform: 'browser',

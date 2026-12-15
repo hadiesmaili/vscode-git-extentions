@@ -99,6 +99,46 @@ export interface StatusInfo {
 
 export type ResetMode = 'soft' | 'mixed' | 'hard';
 
+export type RebaseAction = 'pick' | 'reword' | 'edit' | 'squash' | 'fixup' | 'drop';
+
+export interface RebaseCommit extends Commit {
+  /** Full commit message. */
+  message: string;
+}
+
+export interface RebasePlan {
+  branch?: string;
+  /** Ref or hash the commits are replayed onto, as given. */
+  onto: string;
+  ontoSubject: string;
+  /** Oldest first, as in git's todo list. */
+  commits: RebaseCommit[];
+  /** Merge commits in the range; git rebase flattens them. */
+  merges: number;
+  /** Set when editing the todo of a `git rebase -i` started elsewhere: its current actions, oldest first. */
+  todo?: RebaseAction[];
+}
+
+export interface RebaseStep {
+  hash: string;
+  action: RebaseAction;
+  /** New message, for reword. */
+  message?: string;
+}
+
+export const REBASE_ACTIONS: RebaseAction[] = ['pick', 'reword', 'edit', 'squash', 'fixup', 'drop'];
+
+/** Why git would reject these steps (oldest first), or undefined. Checked in the editor and again on the host. */
+export function rebaseError(steps: RebaseStep[]): string | undefined {
+  if (steps.some((s) => !REBASE_ACTIONS.includes(s.action))) return 'Unknown rebase action.';
+  const first = steps.find((s) => s.action !== 'drop');
+  if (first?.action === 'squash' || first?.action === 'fixup') {
+    return `The oldest kept commit can't be ${first.action === 'squash' ? 'squashed' : 'fixed up'}: there is no earlier commit to join.`;
+  }
+  if (steps.some((s) => s.action === 'reword' && (typeof s.message !== 'string' || !s.message.trim()))) return 'A reworded commit needs a message.';
+  return undefined;
+}
+
 /** RPC methods implemented by the extension host. */
 export interface HostApi {
   getGraph(q: GraphQuery): GraphData;
@@ -125,6 +165,14 @@ export interface HostApi {
   cherryPick(p: { hash: string }): void;
   revert(p: { hash: string }): void;
   reset(p: { hash: string; mode: ResetMode }): void;
+  /** Soft-resets the current branch to its merge-base with `ref` (asks for one if omitted). */
+  resetToBase(p: { ref?: string }): void;
+  /** Opens the interactive rebase editor for the commits after `onto`. */
+  openRebase(p: { onto: string }): void;
+  getRebasePlan(): RebasePlan | null;
+  /** Steps oldest first. */
+  startRebase(p: { steps: RebaseStep[] }): boolean;
+  closeRebase(): void;
   createTag(p: { hash: string }): void;
   deleteTag(p: { ref: Ref }): void;
   pushRef(p: { ref: Ref }): void;

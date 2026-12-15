@@ -57,6 +57,18 @@
         }
       ]
     },
+    "customEditors": [
+      {
+        "viewType": "gitWorkspace.rebaseTodo",
+        "displayName": "Git Workspace Interactive Rebase",
+        "selector": [
+          {
+            "filenamePattern": "git-rebase-todo"
+          }
+        ],
+        "priority": "default"
+      }
+    ],
     "commands": [
       {
         "command": "gitWorkspace.openGraph",
@@ -88,6 +100,11 @@
       {
         "command": "gitWorkspace.selectRepository",
         "title": "Select Repository",
+        "category": "Git Workspace"
+      },
+      {
+        "command": "gitWorkspace.resetToBase",
+        "title": "Uncommit Branch (Soft Reset to Base)…",
         "category": "Git Workspace"
       },
       {

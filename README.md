@@ -42,6 +42,30 @@ Do your daily Git work without opening a terminal.
 - **Context menus.** Right-click a commit to check it out, create a branch or tag, cherry-pick, revert or reset (soft, mixed or hard). Right-click a branch badge to check it out, merge, rebase, push, rename or delete it.
 - **Large histories.** The list is virtualized and loads more commits as you scroll.
 
+### Interactive rebase
+
+Right-click a commit and choose **Interactive rebase from here (squash, reorder)…**, or right-click a branch badge and choose **Interactive rebase onto this…**. An editor opens with the commits of the current branch, newest first:
+
+- Set an action per commit: **pick**, **reword**, **edit**, **squash**, **fixup** or **drop**. Use the dropdown or the keys <kbd>p</kbd> <kbd>r</kbd> <kbd>e</kbd> <kbd>s</kbd> <kbd>f</kbd> <kbd>d</kbd>.
+- Squash and fixup join the commit below. **Squash all** squashes the whole list into the oldest commit in one click.
+- Reword opens a message box under the commit, so you edit the new message in place.
+- Reorder by dragging the grip, or with <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>.
+- Click **Start Rebase** (or press <kbd>Ctrl</kbd>+<kbd>Enter</kbd>). If the rebase stops for a conflict or an edit, use **Continue** or **Abort** in the sidebar.
+
+The editor refuses to start when the oldest kept commit is a squash or fixup, or when the branch changed after the editor opened. Merge commits in the range are flattened, as with `git rebase -i`.
+
+`git rebase -i` run from a terminal opens the same editor too, when VS Code is your Git editor (`git config --global core.editor "code --wait"`). **Start Rebase** continues the rebase, **Abort** cancels it, and closing the tab continues with the list as it was opened. To edit the plain text instead, right-click the tab → **Reopen Editor With…** → **Text Editor**. Todo lists with `exec`, `merge`, `update-ref` or `fixup -C` lines always open as text.
+
+### Uncommit branch
+
+Turns every commit of the current branch since it left another branch into staged changes, so you can make one new commit yourself. It soft-resets the branch to the merge-base with the branch you choose.
+
+- Right-click a branch badge in the graph → **Uncommit current branch since this…**
+- Sidebar `···` menu → **Uncommit branch since…**
+- Command Palette → **Git Workspace: Uncommit Branch (Soft Reset to Base)…**
+
+You confirm first. Your files do not change. To undo, run `git reset --soft ORIG_HEAD`. If the branch was already pushed, the next push needs `--force`.
+
 ### Row density
 
 Choose how tightly the commit list is packed. Change it from the **View options** button (☰) at the top right of the graph, the ⚙ settings modal, or the `gitWorkspace.graph.density` setting.
@@ -155,6 +179,7 @@ Everything below can be changed from the ⚙ settings modal or from VS Code sett
 | Git Workspace: Fetch / Pull / Push | |
 | Git Workspace: Select Repository | |
 | Git Workspace: Toggle Inline Blame | |
+| Git Workspace: Uncommit Branch (Soft Reset to Base)… | |
 
 ## Privacy
 
@@ -192,6 +217,7 @@ Releases are automated with GitHub Actions ([`release.yml`](.github/workflows/re
 Extension Host (Node)                         Webviews (React)
 ├─ git/         Git CLI client + parsers  ◀─RPC─▶  graph/     Git Graph panel
 ├─ graph/       lane layout (pure, tested)          sidebar/   Source Control view
+│                                                   rebase/    Interactive rebase editor
 ├─ controller   every operation, confirmations      components/ cards, menus, settings
 ├─ blame        inline blame decorations            lib/        rpc, dates, palettes
 └─ avatars      custom / Gravatar avatars
@@ -201,7 +227,7 @@ Extension Host (Node)                         Webviews (React)
 - Webviews talk to the host through a typed RPC whose method list is an **allowlist**. Settings writes are validated per key.
 - Diffs open in the built-in VS Code diff editor through a `gitws:` content provider.
 
-More detail: [docs/PLAN.fa.md](docs/PLAN.fa.md) (project plan, in Persian) and [docs/DESIGN.md](docs/DESIGN.md) (design system).
+More detail: [docs/PLAN.md](docs/PLAN.md) (project plan) and [docs/DESIGN.md](docs/DESIGN.md) (design system).
 
 ## License
 

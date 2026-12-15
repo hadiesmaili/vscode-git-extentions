@@ -1,6 +1,6 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import type { AuthorInfo, Calendar, CommitDetail, Config, DateFormat, Palette, SettingKey, Theme, Density, FileChange, GraphData, GraphQuery, HostImpl, Ref, ResetMode, Settings, StatusInfo } from '../shared/protocol';
+import { rebaseError, type AuthorInfo, type Calendar, type CommitDetail, type Config, type DateFormat, type Palette, type SettingKey, type Theme, type Density, type FileChange, type GraphData, type GraphQuery, type HostImpl, type RebasePlan, type RebaseStep, type Ref, type ResetMode, type Settings, type StatusInfo } from '../shared/protocol';
 import type { AvatarStore } from './avatars';
 import { GitError } from './git/gitClient';
 import { EMPTY_TREE, Repository, UNCOMMITTED } from './git/repository';
@@ -18,6 +18,7 @@ export class Controller implements HostImpl {
     private readonly openGraphPanel: (hash?: string) => void,
     private readonly avatars: AvatarStore,
     private readonly version: string,
+    private readonly rebasePanel: { show(): void; close(): void },
   ) {}
 
   onBusy(l: Busy): vscode.Disposable {
@@ -327,6 +328,73 @@ export class Controller implements HostImpl {
     await this.op(`Reset ${p.mode}`, () => this.repo.reset(p.hash, p.mode));
   }
 
+  async resetToBase(p: { ref?: string }): Promise<void> {
+    const repo = this.repo;
+    const st = await repo.status();
+    const branch = st.branch ?? 'HEAD';
+    const ref = p.ref ?? (await this.pickRef(`Uncommit '${branch}' since it left…`, st.branch));
+    if (!ref) return;
+    const base = await repo.mergeBase(ref).catch(() => undefined);
+    if (!base) return void vscode.window.showWarningMessage(`'${branch}' and '${shortRef(ref)}' have no common history.`);
+    const n = await repo.countCommits(`${base}..HEAD`);
+    if (!n) return void vscode.window.showInformationMessage(`'${branch}' has no commits since '${shortRef(ref)}'.`);
+    const ok = await this.confirm(
+      `Uncommit ${n} commit${n > 1 ? 's' : ''} of '${branch}' since '${shortRef(ref)}'?`,
+      `The branch moves back to ${base.slice(0, 7)}, where it left '${shortRef(ref)}'. All its changes stay staged, ready for one new commit.\n\nUndo: git reset --soft ORIG_HEAD. If the branch was pushed, the next push needs --force.`,
+      'Uncommit',
+    );
+    if (ok) await this.op('Uncommit branch', () => repo.reset(base, 'soft'));
+  }
+
+  private rebaseOnto?: string;
+
+  openRebase(p: { onto: string }): void {
+    this.rebaseOnto = p.onto;
+    this.rebasePanel.show();
+  }
+
+  async getRebasePlan(): Promise<RebasePlan | null> {
+    const onto = this.rebaseOnto;
+    const repo = this.repos.repository;
+    if (!onto || !repo) return null;
+    const [st, range, ontoSubject] = await Promise.all([
+      repo.status(),
+      repo.rebaseCommits(onto),
+      repo.git.run(['log', '-1', '--format=%s', onto, '--']),
+    ]);
+    return { branch: st.branch, onto: shortRef(onto), ontoSubject: ontoSubject.trim(), ...range };
+  }
+
+  async startRebase(p: { steps: RebaseStep[] }): Promise<boolean> {
+    const onto = this.rebaseOnto;
+    if (!onto) return false;
+    const repo = this.repo;
+    const steps = p.steps;
+    // The todo replaces git's own list: a commit missing from it would be dropped silently.
+    const { commits } = await repo.rebaseCommits(onto);
+    const hashes = new Set(steps.map((s) => s.hash));
+    if (hashes.size !== commits.length || steps.length !== commits.length || commits.some((c) => !hashes.has(c.hash))) {
+      void vscode.window.showWarningMessage('The branch changed since the rebase editor opened. Reload it and try again.');
+      return false;
+    }
+    const error = rebaseError(steps);
+    if (error) {
+      void vscode.window.showWarningMessage(error);
+      return false;
+    }
+    const done = await this.op('Interactive rebase', () => repo.rebaseInteractive(onto, steps), { notify: true });
+    const paused = repo.operation() === 'rebase';
+    if (done !== undefined || paused) this.rebasePanel.close();
+    if (done !== undefined && paused) {
+      void vscode.window.showInformationMessage('Rebase paused for editing. Make your changes, then use Continue in the Git Workspace sidebar.');
+    }
+    return done !== undefined;
+  }
+
+  closeRebase(): void {
+    this.rebasePanel.close();
+  }
+
   async createTag(p: { hash: string }): Promise<void> {
     const name = await vscode.window.showInputBox({ title: `Tag ${p.hash.slice(0, 7)}`, placeHolder: 'v1.0.0', validateInput: validRefName });
     if (!name) return;
@@ -475,6 +543,16 @@ export class Controller implements HostImpl {
       return;
     }
     if (pick.ref && !pick.ref.current) await this.checkout({ ref: pick.ref.short, remote: pick.ref.type === 'remote' });
+  }
+
+  /** Quick pick of local and remote branches, except `exclude`. */
+  private async pickRef(placeHolder: string, exclude?: string): Promise<string | undefined> {
+    const refs = (await this.repo.refs()).filter((r) => (r.type === 'head' || r.type === 'remote') && r.short !== exclude);
+    const pick = await vscode.window.showQuickPick(
+      refs.map((r) => ({ label: `${r.type === 'remote' ? '$(cloud)' : '$(git-branch)'} ${r.short}`, description: r.hash.slice(0, 7), ref: r.short })),
+      { placeHolder, matchOnDescription: true },
+    );
+    return pick?.ref;
   }
 
   selectRepository(): Promise<void> {

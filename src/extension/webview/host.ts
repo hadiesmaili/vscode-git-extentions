@@ -1,8 +1,8 @@
 import * as vscode from 'vscode';
-import { isRequest, type HostEvent, type Method, type ResponseMessage } from '../../shared/protocol';
+import { isRequest, type HostEvent, type HostImpl, type Method, type ResponseMessage } from '../../shared/protocol';
 import type { Controller } from '../controller';
 
-export function getHtml(webview: vscode.Webview, extUri: vscode.Uri, entry: 'graph' | 'sidebar', theme: string): string {
+export function getHtml(webview: vscode.Webview, extUri: vscode.Uri, entry: 'graph' | 'sidebar' | 'rebase', theme: string): string {
   const nonce = Array.from({ length: 32 }, () => Math.random().toString(36)[2]).join('');
   const uri = (...p: string[]) => webview.asWebviewUri(vscode.Uri.joinPath(extUri, 'dist', ...p));
   const csp = [
@@ -35,20 +35,25 @@ const METHODS: { [K in Method]: true } = {
   openCommitFile: true, openChange: true, openFile: true,
   stage: true, unstage: true, discard: true, commit: true, lastCommitMessage: true,
   checkout: true, createBranch: true, deleteBranch: true, renameBranch: true, merge: true, rebase: true,
-  cherryPick: true, compareWithWorkingTree: true, revert: true, reset: true, createTag: true, deleteTag: true, pushRef: true,
+  cherryPick: true, compareWithWorkingTree: true, revert: true, reset: true, resetToBase: true, createTag: true, deleteTag: true, pushRef: true,
   fetch: true, pull: true, push: true, sync: true, stash: true, stashPop: true, initRepo: true,
   abortOperation: true, continueOperation: true,
+  openRebase: true, getRebasePlan: true, startRebase: true, closeRebase: true,
   pickBranch: true, selectRepository: true, openGraph: true, copy: true, getSettings: true, setDensity: true, setCalendar: true,
   getConfig: true, updateSetting: true, openSettings: true,
   getAvatars: true, getAuthor: true, setAvatar: true, removeAvatar: true,
 };
 const ALLOWED = new Set<string>(Object.keys(METHODS));
 
-/** Routes RPC requests from a webview to the controller and pushes events back. */
-export function bindWebview(webview: vscode.Webview, controller: Controller): vscode.Disposable & { post(e: HostEvent): void } {
+/** Routes RPC requests from a webview to the controller (or `overrides`) and pushes events back. */
+export function bindWebview(
+  webview: vscode.Webview,
+  controller: Controller,
+  overrides: Partial<HostImpl> = {},
+): vscode.Disposable & { post(e: HostEvent): void } {
   const sub = webview.onDidReceiveMessage(async (m: unknown) => {
     if (!isRequest(m)) return;
-    const fn = ALLOWED.has(m.method) ? (controller as unknown as Record<string, unknown>)[m.method] : undefined;
+    const fn = ALLOWED.has(m.method) ? (overrides[m.method] ?? (controller as unknown as Record<string, unknown>)[m.method]) : undefined;
     let res: ResponseMessage;
     if (typeof fn !== 'function') {
       res = { kind: 'response', id: m.id, ok: false, error: `Unknown method ${m.method}` };

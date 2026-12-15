@@ -146,6 +146,8 @@ export function SidebarApp() {
       { label: 'Stash changes', icon: 'archive', disabled: total === 0, run: () => act('stash') },
       { label: 'Pop latest stash', icon: 'unarchive', run: () => act('stashPop') },
       { separator: true },
+      { label: 'Uncommit branch since…', icon: 'debug-step-back', run: () => act('resetToBase', {}) },
+      { separator: true },
       { label: 'Open Git Graph', icon: 'git-merge', run: () => act('openGraph', {}) },
       { label: 'Select repository…', icon: 'repo', run: () => act('selectRepository') },
     ];

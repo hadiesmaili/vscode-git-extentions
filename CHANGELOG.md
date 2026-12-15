@@ -3,6 +3,15 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- Interactive rebase editor: pick, reword, edit, squash, fixup or drop each commit, reorder by drag or <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>, and squash all in one click. Open it from a commit or branch context menu in the graph, or run `git rebase -i` in a terminal with `code --wait` as the Git editor.
+- Uncommit branch: soft-reset the current branch to its merge-base with another branch, so all its changes are staged for one new commit. Available from a branch context menu, the sidebar menu and the Command Palette.
+
+### Changed
+- Project plan translated to English (`docs/PLAN.md`).
+
 ## [0.8.3] - 2026-12-05
 
 ### Fixed

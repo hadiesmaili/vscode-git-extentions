@@ -1,5 +1,5 @@
 // Pure parsers for git CLI output. No VS Code dependency: unit-testable.
-import type { Commit, FileChange, FileStatus, Ref, RefType, StatusInfo } from '../../shared/protocol';
+import type { Commit, FileChange, FileStatus, RebaseAction, RebaseCommit, RebaseStep, Ref, RefType, StatusInfo } from '../../shared/protocol';
 
 export const LOG_FORMAT = '%H%x00%P%x00%an%x00%ae%x00%at%x00%s%x1e';
 
@@ -22,7 +22,56 @@ export function parseLog(out: string): Commit[] {
   return commits;
 }
 
-export const REF_FORMAT = '%(refname)%00%(objectname)%00%(*objectname)%00%(HEAD)';
+/** LOG_FORMAT plus the full message (%B). */
+export const MESSAGE_LOG_FORMAT = '%H%x00%P%x00%an%x00%ae%x00%at%x00%s%x00%B%x1e';
+
+export function parseMessageLog(out: string): RebaseCommit[] {
+  return out
+    .split('\x1e')
+    .map((rec) => rec.replace(/^\n/, ''))
+    .filter(Boolean)
+    .flatMap((rec) => parseLog(rec).map((c) => ({ ...c, message: (rec.split('\x00')[6] ?? '').trim() })));
+}
+
+/**
+ * git-rebase-todo for `steps` (oldest first). Reword becomes pick plus an exec that
+ * amends the message, placed after any squash/fixup that joins that commit.
+ */
+export function rebaseTodo(steps: RebaseStep[], amend: (index: number) => string): string {
+  const lines: string[] = [];
+  let pending: string | undefined;
+  steps.forEach((s, i) => {
+    if (pending && s.action !== 'squash' && s.action !== 'fixup') {
+      lines.push(pending);
+      pending = undefined;
+    }
+    lines.push(`${s.action === 'reword' ? 'pick' : s.action} ${s.hash}`);
+    if (s.action === 'reword') pending = `exec ${amend(i)}`;
+  });
+  if (pending) lines.push(pending);
+  return lines.join('\n') + '\n';
+}
+
+const TODO_ACTIONS: Record<string, RebaseAction> = {
+  p: 'pick', pick: 'pick', r: 'reword', reword: 'reword', e: 'edit', edit: 'edit',
+  s: 'squash', squash: 'squash', f: 'fixup', fixup: 'fixup', d: 'drop', drop: 'drop',
+};
+
+/** Steps of a git-rebase-todo file, or undefined if it has commands the editor can't show (exec, merge, update-ref, fixup -C…). */
+export function parseTodo(text: string): RebaseStep[] | undefined {
+  const steps: RebaseStep[] = [];
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#') || line === 'noop') continue;
+    const [cmd, hash] = line.split(/\s+/);
+    const action = TODO_ACTIONS[cmd];
+    if (!action || !hash || hash.startsWith('-')) return undefined;
+    steps.push({ hash, action });
+  }
+  return steps;
+}
+
+export const REF_FORMAT ='%(refname)%00%(objectname)%00%(*objectname)%00%(HEAD)';
 
 export function parseRefs(out: string): Ref[] {
   const refs: Ref[] = [];
