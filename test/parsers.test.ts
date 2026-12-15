@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseBlame, parseLog, parseNameStatus, parseNumstat, parseRefs, parseStatus } from '../src/extension/git/parsers';
+import { parseBlame, parseLog, parseMessageLog, parseNameStatus, parseNumstat, parseRefs, parseStatus, parseTodo, rebaseTodo } from '../src/extension/git/parsers';
+import { rebaseError } from '../src/shared/protocol';
 
 describe('parsers', () => {
   it('parseLog', () => {
@@ -71,5 +72,46 @@ describe('parsers', () => {
     const b = parseBlame(out);
     expect(b).toHaveLength(2);
     expect(b[1]).toEqual({ hash: h, author: 'Jane', authorTime: 1700000000, summary: 'fix it' });
+  });
+
+  it('parseMessageLog keeps the full message', () => {
+    const out = 'aaaaaaaa\x00bbbbbbbb\x00Jo\x00j@x.io\x001\x00fix: a\x00fix: a\n\nbody line\n\x1e\nbbbbbbbb\x00\x00Jo\x00\x002\x00init\x00init\n\x1e\n';
+    const commits = parseMessageLog(out);
+    expect(commits.map((c) => c.subject)).toEqual(['fix: a', 'init']);
+    expect(commits[0].message).toBe('fix: a\n\nbody line');
+  });
+
+  it('rebaseTodo turns reword into pick + exec after its squash group', () => {
+    const todo = rebaseTodo(
+      [
+        { hash: 'a', action: 'reword', message: 'm' },
+        { hash: 'b', action: 'squash' },
+        { hash: 'c', action: 'fixup' },
+        { hash: 'd', action: 'drop' },
+        { hash: 'e', action: 'reword', message: 'n' },
+      ],
+      (i) => `amend ${i}`,
+    );
+    expect(todo).toBe('pick a\nsquash b\nfixup c\nexec amend 0\ndrop d\npick e\nexec amend 4\n');
+  });
+
+  it('rebaseError', () => {
+    expect(rebaseError([{ hash: 'a', action: 'pick' }, { hash: 'b', action: 'squash' }])).toBeUndefined();
+    expect(rebaseError([{ hash: 'a', action: 'drop' }, { hash: 'b', action: 'fixup' }])).toMatch(/oldest/);
+    expect(rebaseError([{ hash: 'a', action: 'reword', message: '  ' }])).toMatch(/message/);
+    expect(rebaseError([{ hash: 'a', action: 'exec' as never }])).toMatch(/Unknown/);
+    expect(rebaseError([{ hash: 'a', action: 'drop' }])).toBeUndefined();
+  });
+
+  it('parseTodo', () => {
+    const todo = 'pick ca2354c # feat: step 1\ns f0307ad feat: step 2\n\n# Rebase 331b13b..7f5daa1 onto 331b13b\n# p, pick <commit> = use commit\n';
+    expect(parseTodo(todo)).toEqual([
+      { hash: 'ca2354c', action: 'pick' },
+      { hash: 'f0307ad', action: 'squash' },
+    ]);
+    expect(parseTodo('noop\n')).toEqual([]);
+    expect(parseTodo('pick a\nexec make test\n')).toBeUndefined();
+    expect(parseTodo('fixup -C a msg\n')).toBeUndefined();
+    expect(parseTodo('pick a\nupdate-ref refs/heads/x\n')).toBeUndefined();
   });
 });

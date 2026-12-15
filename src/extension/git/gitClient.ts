@@ -16,6 +16,8 @@ export interface RunOptions {
   okCodes?: number[];
   /** Kill git after this many ms (0 = no limit). */
   timeout?: number;
+  /** Extra environment variables. */
+  env?: Record<string, string>;
 }
 
 const ENV = {
@@ -40,7 +42,7 @@ export class GitClient {
       execFile(
         this.gitPath,
         full,
-        { cwd: this.cwd, env: ENV, maxBuffer: 256 * 1024 * 1024, encoding: 'utf8', timeout: opts.timeout ?? 0 },
+        { cwd: this.cwd, env: opts.env ? { ...ENV, ...opts.env } : ENV, maxBuffer: 256 * 1024 * 1024, encoding: 'utf8', timeout: opts.timeout ?? 0 },
         (err, stdout, stderr) => {
           if (err) {
             const code = typeof err.code === 'number' ? err.code : null;

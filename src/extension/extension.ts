@@ -4,15 +4,20 @@ import { InlineBlame } from './blame';
 import { Controller } from './controller';
 import { GitContentProvider, SCHEME } from './providers/contentProvider';
 import { RepoManager } from './repoManager';
-import { GraphPanel, SidebarProvider } from './webview/views';
+import { GraphPanel, RebasePanel, RebaseTodoEditor, SidebarProvider } from './webview/views';
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   const repos = new RepoManager(context.workspaceState);
   let graph: GraphPanel | undefined;
   const avatars = new AvatarStore(context.globalState);
   const version = String((context.extension.packageJSON as { version?: string }).version ?? '');
-  const controller = new Controller(repos, (hash) => graph?.show(hash), avatars, version);
+  let rebase: RebasePanel | undefined;
+  const controller = new Controller(repos, (hash) => graph?.show(hash), avatars, version, {
+    show: () => rebase?.show(),
+    close: () => rebase?.close(),
+  });
   graph = new GraphPanel(context.extensionUri, controller);
+  rebase = new RebasePanel(context.extensionUri, controller);
   const sidebar = new SidebarProvider(context.extensionUri, controller);
 
   const broadcast = () => {
@@ -31,6 +36,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     new InlineBlame(repos),
     repos.onDidChange(broadcast),
     vscode.window.registerWebviewViewProvider('gitWorkspace.sidebar', sidebar, { webviewOptions: { retainContextWhenHidden: true } }),
+    vscode.window.registerCustomEditorProvider('gitWorkspace.rebaseTodo', new RebaseTodoEditor(context.extensionUri, controller, () => repos.gitPath), {
+      webviewOptions: { retainContextWhenHidden: true },
+    }),
     vscode.workspace.registerTextDocumentContentProvider(SCHEME, new GitContentProvider(repos)),
     vscode.commands.registerCommand('gitWorkspace.openGraph', () => graph?.show()),
     vscode.commands.registerCommand('gitWorkspace.showCommit', (hash?: string) => graph?.show(hash)),
@@ -43,6 +51,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.commands.registerCommand('gitWorkspace.pull', () => controller.pull()),
     vscode.commands.registerCommand('gitWorkspace.push', () => controller.push()),
     vscode.commands.registerCommand('gitWorkspace.selectRepository', () => repos.pick()),
+    vscode.commands.registerCommand('gitWorkspace.resetToBase', () => controller.resetToBase({})),
     vscode.commands.registerCommand('gitWorkspace.toggleInlineBlame', async () => {
       const c = vscode.workspace.getConfiguration('gitWorkspace.inlineBlame');
       await c.update('enabled', !c.get('enabled', true), vscode.ConfigurationTarget.Global);

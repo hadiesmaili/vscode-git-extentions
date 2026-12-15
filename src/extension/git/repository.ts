@@ -6,16 +6,42 @@ import type {
   GraphData,
   GraphQuery,
   GraphRow,
+  RebaseCommit,
+  RebaseStep,
   Ref,
   ResetMode,
   StatusInfo,
 } from '../../shared/protocol';
 import { computeLayout } from '../graph/layout';
 import { GitClient } from './gitClient';
-import { LOG_FORMAT, REF_FORMAT, parseLog, parseNameStatus, parseNumstat, parseRefs, parseStatus } from './parsers';
+import {
+  LOG_FORMAT,
+  MESSAGE_LOG_FORMAT,
+  REF_FORMAT,
+  parseLog,
+  parseMessageLog,
+  parseNameStatus,
+  parseNumstat,
+  parseRefs,
+  parseStatus,
+  rebaseTodo,
+} from './parsers';
 
 export const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 export const UNCOMMITTED = '*';
+
+/** Git runs editors and exec lines through sh, also on Windows. */
+const sh = (p: string) => `'${p.replace(/\\/g, '/').replace(/'/g, `'\\''`)}'`;
+
+/** Todo text for `steps` (oldest first); reword messages are written to files in `dir`. */
+export function prepareTodo(dir: string, steps: RebaseStep[]): string {
+  return rebaseTodo(steps, (i) => {
+    const file = path.join(dir, `gw-msg-${i}`);
+    fs.writeFileSync(file, steps[i].message ?? '');
+    // --no-verify: like git's own reword, don't run pre-commit hooks mid-rebase.
+    return `git commit --amend --no-verify --cleanup=whitespace -F ${sh(file)}`;
+  });
+}
 
 /** All git reads and writes for one repository, via the CLI. */
 export class Repository {
@@ -304,6 +330,40 @@ export class Repository {
 
   reset(hash: string, mode: ResetMode) {
     return this.git.run(['reset', `--${mode}`, hash]);
+  }
+
+  /** Best common ancestor of HEAD and `ref`, or undefined for unrelated histories. */
+  async mergeBase(ref: string): Promise<string | undefined> {
+    const out = await this.git.run(['merge-base', 'HEAD', ref], { okCodes: [1] });
+    return out.trim() || undefined;
+  }
+
+  async countCommits(range: string): Promise<number> {
+    return Number((await this.git.run(['rev-list', '--count', range, '--'])).trim()) || 0;
+  }
+
+  /** Commits `git rebase -i onto` lists, oldest first, and the merge commits it would flatten. */
+  async rebaseCommits(onto: string): Promise<{ commits: RebaseCommit[]; merges: number }> {
+    const [log, merges] = await Promise.all([
+      this.git.run(['log', '--no-merges', '--topo-order', '--reverse', '--right-only', '--cherry-pick', `--format=${MESSAGE_LOG_FORMAT}`, `${onto}...HEAD`, '--']),
+      this.git.run(['rev-list', '--count', '--merges', `${onto}..HEAD`, '--']),
+    ]);
+    return { commits: parseMessageLog(log), merges: Number(merges.trim()) || 0 };
+  }
+
+  /** `git rebase -i` with a prepared todo list instead of an editor. */
+  async rebaseInteractive(onto: string, steps: RebaseStep[]) {
+    // Inside the git dir: reword messages must outlive a rebase paused for conflicts.
+    const dir = path.join(this.gitDir, 'gw-rebase');
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.mkdirSync(dir, { recursive: true });
+    const todoFile = path.join(dir, 'todo');
+    fs.writeFileSync(todoFile, prepareTodo(dir, steps));
+    try {
+      return await this.git.run(['rebase', '-i', onto], { env: { GIT_SEQUENCE_EDITOR: `cp ${sh(todoFile)}`, GIT_EDITOR: 'true' } });
+    } finally {
+      if (!this.operation()) fs.rmSync(dir, { recursive: true, force: true });
+    }
   }
 
   tag(name: string, hash: string, message?: string) {

@@ -1,0 +1,197 @@
+.rb-app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.rb-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.rb-header h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.rb-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text);
+}
+.rb-meta .codicon {
+  color: var(--accent-text);
+  font-size: 14px;
+}
+
+.rb-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 16px 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.rb-banner.info {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.rb-banner.warn {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.rb-banner.error {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.rb-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 16px;
+}
+
+.rb-row {
+  display: grid;
+  grid-template-columns: 18px 92px minmax(0, 1fr) minmax(0, 160px) 64px 64px;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 4px 10px 4px 6px;
+  margin-bottom: 4px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  background: var(--card);
+}
+.rb-row:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+}
+.rb-row.dragging {
+  opacity: 0.5;
+}
+.rb-row.act-reword,
+.rb-row.act-edit {
+  border-left-color: var(--info);
+}
+.rb-row.act-squash,
+.rb-row.act-fixup {
+  border-left-color: var(--warning);
+  margin-left: 24px;
+}
+.rb-row.act-drop {
+  border-left-color: var(--danger);
+  opacity: 0.6;
+}
+.rb-row.act-drop .rb-subject {
+  text-decoration: line-through;
+}
+
+.rb-grip {
+  display: grid;
+  place-items: center;
+  color: var(--text-faint);
+  cursor: grab;
+}
+
+.rb-action {
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--input-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.rb-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.rb-subject {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rb-join {
+  margin-right: 6px;
+  font-size: 12px;
+  color: var(--warning);
+  vertical-align: -1px;
+}
+.rb-message {
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--input-bg);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12px;
+  resize: vertical;
+  user-select: text;
+}
+.rb-message:focus {
+  border-color: var(--focus);
+}
+
+.rb-author {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.rb-author > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rb-date,
+.rb-hash {
+  color: var(--text-muted);
+  font-size: 12px;
+  text-align: right;
+}
+
+.rb-row.rb-base {
+  border-left-color: var(--border-strong);
+  background: transparent;
+  color: var(--text-muted);
+}
+.rb-onto {
+  font-size: 12px;
+  padding-left: 6px;
+}
+
+.rb-help {
+  padding: 8px 16px 12px;
+  font-size: 11.5px;
+  border-top: 1px solid var(--border);
+}
+.rb-help .kbd {
+  background: var(--hover-strong);
+}
+
+@media (max-width: 640px) {
+  .rb-row {
+    grid-template-columns: 18px 84px minmax(0, 1fr) 64px;
+  }
+  .rb-author,
+  .rb-date {
+    display: none;
+  }
+}

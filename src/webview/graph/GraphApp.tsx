@@ -277,6 +277,7 @@ export function GraphApp() {
       { separator: true },
       { label: 'Merge into current branch', icon: 'git-merge', disabled: row.isHead, run: () => act('merge', { ref: c.hash }) },
       { label: 'Rebase current branch onto this', icon: 'git-pull-request', disabled: row.isHead, run: () => act('rebase', { ref: c.hash }) },
+      { label: 'Interactive rebase from here (squash, reorder)…', icon: 'list-ordered', disabled: row.isHead, run: () => act('openRebase', { onto: c.hash }) },
       { label: 'Cherry-pick', icon: 'git-pull-request-go-to-changes', disabled: row.isHead, run: () => act('cherryPick', { hash: c.hash }) },
       { label: 'Revert commit', icon: 'discard', run: () => act('revert', { hash: c.hash }) },
       { separator: true },
@@ -311,6 +312,8 @@ export function GraphApp() {
       { separator: true },
       { label: 'Merge into current branch', icon: 'git-merge', disabled: r.current, run: () => act('merge', { ref: r.short }) },
       { label: 'Rebase current branch onto this', icon: 'git-pull-request', disabled: r.current, run: () => act('rebase', { ref: r.short }) },
+      { label: 'Interactive rebase onto this…', icon: 'list-ordered', disabled: r.current, run: () => act('openRebase', { onto: r.short }) },
+      { label: 'Uncommit current branch since this…', icon: 'debug-step-back', disabled: r.current, run: () => act('resetToBase', { ref: r.short }) },
       ...(!remote
         ? ([
             { separator: true },

@@ -1,3 +1,6 @@
 node_modules
 dist
 *.vsix
+
+# Persian drafts stay local
+*.fa.md
